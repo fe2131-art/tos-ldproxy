@@ -1,0 +1,148 @@
+version: "3.8"
+
+services:
+  __APP_ID__:
+    # ldproxy geospatial Web API
+    # server (OGC API), packaged
+    # unmodified from the
+    # official iide/ldproxy
+    # Docker Hub image,
+    # version-pinned to the
+    # 4.8.3 tag for amd64 and
+    # arm64 (verified from the
+    # Docker Hub API), not
+    # latest. ldproxy is
+    # MPL-2.0 licensed (see
+    # upstream-LICENSE.txt) and
+    # the ldproxy name is a
+    # trademark of its owner
+    # (see the .lang, disclosed
+    # in all 26 languages). One
+    # container, one published
+    # port, no external
+    # database of its own:
+    # configuration and caches
+    # are files in the TOS data
+    # folder below. It serves
+    # APIs an administrator
+    # configures there; with an
+    # empty folder it starts
+    # with no APIs configured.
+    image: iide/ldproxy:4.8.3
+    container_name: __APP_ID__
+    restart: unless-stopped
+    # The image declares the
+    # /data volume: cfg.yml,
+    # entities, values and
+    # resources configuration
+    # plus tmp caches live
+    # there. Privacy: the
+    # configuration can hold
+    # data-source credentials
+    # (for example PostGIS
+    # passwords) and cached
+    # geospatial data, so
+    # anyone who can read this
+    # folder can read them;
+    # keep it private. Deleting
+    # the app data folder
+    # deletes the configuration
+    # and caches (disclosed in
+    # all 26 languages).
+    volumes:
+      - /Volume1/DockerAppData/__APP_ID__/data:/data
+    # OGC Web APIs and the API
+    # overview page only (7080
+    # inside the container) at
+    # <NAS>:18478. There is NO
+    # authentication by default
+    # and the traffic is plain
+    # unencrypted HTTP; trusted
+    # LAN only, never expose it
+    # to the internet unless
+    # the administrator
+    # configures ldproxy auth
+    # (OIDC/JWT bearer tokens)
+    # and a TLS proxy (see the
+    # .lang, disclosed in all
+    # 26 languages). This is
+    # the only published port;
+    # the operations dashboard
+    # on container port 7081 is
+    # deliberately not
+    # published.
+    ports:
+      - "18478:7080"
+    # Timezone and a loopback
+    # proxy bypass only. No
+    # credentials are set here:
+    # ldproxy has no default
+    # account or password.
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+      - no_proxy=127.0.0.1,localhost
+    # user: "0:0" is DELIBERATE:
+    # the upstream image
+    # defines no unprivileged
+    # user (no USER in the
+    # image config) and its
+    # entrypoint starts the JVM
+    # as root; there is no
+    # privilege-drop step to
+    # reuse, so the process
+    # runs as root. No
+    # privileged mode, host
+    # networking or device
+    # access is needed (7080 is
+    # above the privileged port
+    # range). This root reason
+    # is disclosed in the .lang
+    # in all 26 languages and in
+    # the submission Remarks.
+    user: "0:0"
+    # Third-party connection
+    # disclosure: ldproxy
+    # connects OUT only to the
+    # data sources an
+    # administrator configures
+    # in the data folder, for
+    # example PostgreSQL/PostGIS
+    # databases, OGC WFS or
+    # OGC API Features
+    # services, tile or style
+    # resources, and, if auth
+    # is configured, an OIDC or
+    # user-info identity
+    # provider endpoint.
+    # Nothing is sent anywhere
+    # until such sources are
+    # configured; with an empty
+    # data folder it serves an
+    # empty API overview. No
+    # analytics or telemetry.
+    # This is disclosed in the
+    # .lang in all 26
+    # languages.
+    # Healthcheck: the probe
+    # uses the image's own bash
+    # to HTTP-GET / on the web
+    # port and require a 200
+    # reply (the API overview
+    # answers 200 even with no
+    # APIs configured): exit 0
+    # when the server serves
+    # HTTP, exit 1 when nothing
+    # listens (verified live).
+    # start_period covers the
+    # JVM startup.
+    healthcheck:
+      test: ["CMD", "/bin/bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/7080; printf 'GET / HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n' >&3; IFS= read -r line <&3; case \"$$line\" in *' 200 '*) exit 0;; *) exit 1;; esac"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+x-app-meta:
+  web:
+    port: 18478
+    protocol: http
