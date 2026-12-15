@@ -81,25 +81,13 @@ services:
     environment:
       - TZ=${TZ:-Asia/Shanghai}
       - no_proxy=127.0.0.1,localhost
-    # user: "0:0" is DELIBERATE:
-    # the upstream image
-    # defines no unprivileged
-    # user (no USER in the
-    # image config) and its
-    # entrypoint starts the JVM
-    # as root; there is no
-    # privilege-drop step to
-    # reuse, so the process
-    # runs as root. No
-    # privileged mode, host
-    # networking or device
-    # access is needed (7080 is
-    # above the privileged port
-    # range). This root reason
-    # is disclosed in the .lang
-    # in all 26 languages and in
-    # the submission Remarks.
-    user: "0:0"
+    # V1 remediation 2026-12-15 (campaign batch B4): runs as
+    # the unprivileged uid 1000. The upstream image defines no
+    # unprivileged user and its entrypoint starts the JVM; the
+    # JVM writes only /data, the TOS app data folder, which
+    # the installer chowns to this UID. No privilege-drop
+    # step exists to reuse.
+    user: "1000:1000"
     # Third-party connection
     # disclosure: ldproxy
     # connects OUT only to the
